@@ -468,9 +468,24 @@
         border-top: 1px solid rgba(212, 175, 55, 0.2);
       }
       .settings-actions .right { display: flex; gap: 8px; }
+      .s-select {
+        flex: 1;
+        min-width: 160px;
+        background: rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(212, 175, 55, 0.35);
+        border-radius: 6px;
+        color: #fff;
+        padding: 7px 8px;
+        font-size: 14px;
+      }
+      .s-select option { background: #10201f; }
+      .photo-grid .thumb.new { outline: 2px solid #9be7b5; }
+      #settings-toggle { display: none; }
+      #settings-toggle.ready { display: flex; }
       #settings-toast {
         font-size: 12px; color: #9be7b5; min-height: 16px; margin-top: 8px;
       }
+      #settings-toast.error { color: #ff8c9c; }
     </style>
 
     <script type="importmap">
@@ -550,36 +565,31 @@
         </div>
 
         <div class="settings-field">
-          <label>Ảnh</label>
+          <label>Ảnh <span class="settings-note">(assets/photos)</span></label>
           <div class="photo-grid" id="set-photo-grid"></div>
           <div class="settings-row">
             <button class="s-btn" type="button" id="set-photo-add">+ Thêm ảnh</button>
-            <button class="s-btn danger" type="button" id="set-photo-clear">Xoá hết ảnh</button>
             <input type="file" id="set-photo-input" accept="image/*" multiple />
           </div>
           <div class="settings-note" id="set-photo-note"></div>
         </div>
 
         <div class="settings-field">
-          <label>Nhạc nền</label>
+          <label for="set-music">Nhạc nền <span class="settings-note">(assets/music)</span></label>
           <div class="settings-row">
-            <button class="s-btn" type="button" id="set-music-pick">Chọn file nhạc</button>
-            <button class="s-btn" type="button" id="set-music-reset">Nhạc mặc định</button>
+            <select id="set-music" class="s-select"></select>
+            <button class="s-btn" type="button" id="set-music-add">+ Thêm bài</button>
             <input type="file" id="set-music-input" accept="audio/*" />
           </div>
-          <div class="settings-note" id="set-music-note"></div>
         </div>
 
         <div class="settings-note">
-          Cài đặt được lưu trong trình duyệt này. "Copy link" tạo link chứa tên, lời chúc,
-          chữ ký và màu lá; ảnh và nhạc tự chọn không đi theo link.
+          Bấm Lưu thì ảnh, nhạc và chữ được ghi thẳng vào thư mục dự án
+          (assets/photos, assets/music, config.json).
         </div>
 
         <div class="settings-actions">
-          <div class="settings-row">
-            <button class="s-btn danger" type="button" id="set-reset">Khôi phục mặc định</button>
-            <button class="s-btn" type="button" id="set-share">Copy link</button>
-          </div>
+          <span></span>
           <div class="right">
             <button class="s-btn" type="button" id="set-cancel">Đóng</button>
             <button class="s-btn primary" type="button" id="set-save">Lưu</button>
@@ -604,11 +614,11 @@
       // ==========================================
       //         1. Resource config
       // ==========================================
+      // Ảnh, nhạc và lời chúc được đọc từ config.json (sửa bằng nút ⚙ Settings).
+      // Mô hình 3D và hình đoạn kết là cố định:
       const DEFAULT_RESOURCES = {
-        music: "./assets/song1_yihuik.mp3",
+        music: "",
         model: "./assets/longcat2.glb",
-        // Ảnh mặc định: chép ảnh vào assets/ rồi thêm đường dẫn vào đây,
-        // ví dụ "./assets/1.jpg". Ảnh chọn trong Settings sẽ thay thế danh sách này.
         photos: [],
       };
 
@@ -693,67 +703,50 @@
       };
 
       // ==========================================
-      //         Settings (lưu trong trình duyệt)
+      //         Settings (config.json + assets/)
       // ==========================================
       const DEFAULT_SETTINGS = {
         recipient: "You",
         wish: "Wishing you a warm and joyful Christmas.",
         signature: "— With love",
         leafColor: "#20c268",
+        music: "",
+        photos: [],
       };
-      const SETTINGS_KEY = "xmas-settings";
-      const URL_PARAM_KEYS = { to: "recipient", wish: "wish", sig: "signature", leaf: "leafColor" };
+      const SETTINGS = { ...DEFAULT_SETTINGS };
+      let settingsEditable = false; // true khi chạy bằng server.js (start.bat)
+      let availableSongs = [];
 
-      function isHexColor(v) {
-        return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+      const isHexColor = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+      const assetUrl = (p) => "./" + String(p).replace(/^\.?\//, "").split("/").map(encodeURIComponent).join("/");
+      const fileName = (p) => String(p).split("/").pop();
+
+      function applyConfig(cfg) {
+        for (const k of ["recipient", "wish", "signature", "music"])
+          if (typeof cfg[k] === "string") SETTINGS[k] = cfg[k];
+        if (isHexColor(cfg.leafColor)) SETTINGS.leafColor = cfg.leafColor;
+        if (Array.isArray(cfg.photos)) SETTINGS.photos = cfg.photos.filter((p) => typeof p === "string");
+        if (Array.isArray(cfg.songs)) availableSongs = cfg.songs;
+        DEFAULT_RESOURCES.music = SETTINGS.music ? assetUrl(SETTINGS.music) : "";
+        DEFAULT_RESOURCES.photos = SETTINGS.photos.map(assetUrl);
+        CONFIG.colors.emeraldGreen = parseInt(SETTINGS.leafColor.slice(1), 16);
       }
 
-      function loadSettings() {
-        const out = { ...DEFAULT_SETTINGS };
+      // Có server.js: đọc /api/config (sửa được). Không có: đọc config.json (chỉ xem).
+      async function loadConfig() {
         try {
-          const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
-          for (const k of Object.keys(DEFAULT_SETTINGS))
-            if (typeof saved[k] === "string") out[k] = saved[k];
+          const res = await fetch("./api/config", { cache: "no-store" });
+          if (res.ok) {
+            applyConfig(await res.json());
+            settingsEditable = true;
+            return;
+          }
         } catch {}
-        // Tham số trên link chia sẻ được ưu tiên hơn cài đặt đã lưu
-        const params = new URLSearchParams(location.search);
-        for (const [param, key] of Object.entries(URL_PARAM_KEYS)) {
-          const v = params.get(param);
-          if (v !== null) out[key] = key === "leafColor" ? "#" + v.replace(/^#/, "") : v;
-        }
-        if (!isHexColor(out.leafColor)) out.leafColor = DEFAULT_SETTINGS.leafColor;
-        return out;
+        try {
+          const res = await fetch("./config.json", { cache: "no-store" });
+          if (res.ok) applyConfig(await res.json());
+        } catch {}
       }
-
-      const SETTINGS = loadSettings();
-      CONFIG.colors.emeraldGreen = parseInt(SETTINGS.leafColor.slice(1), 16);
-
-      // --- IndexedDB: lưu file ảnh / nhạc người dùng chọn ---
-      const IDB_NAME = "xmas-tree";
-      const IDB_STORE = "files";
-      function idbOpen() {
-        return new Promise((resolve, reject) => {
-          const req = indexedDB.open(IDB_NAME, 1);
-          req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-      }
-      async function idbRun(mode, fn) {
-        const db = await idbOpen();
-        return new Promise((resolve, reject) => {
-          const tx = db.transaction(IDB_STORE, mode);
-          const req = fn(tx.objectStore(IDB_STORE));
-          tx.oncomplete = () => { db.close(); resolve(req?.result); };
-          tx.onerror = () => { db.close(); reject(tx.error); };
-        });
-      }
-      const idbGet = (key) => idbRun("readonly", (st) => st.get(key)).catch(() => undefined);
-      const idbSet = (key, val) => idbRun("readwrite", (st) => st.put(val, key));
-      const idbDel = (key) => idbRun("readwrite", (st) => st.delete(key));
-
-      let currentMusicSrc = DEFAULT_RESOURCES.music;
-      let currentMusicName = "";
 
       function subtitleText() {
         const name = SETTINGS.recipient.trim();
@@ -769,9 +762,7 @@
           // đang ở đoạn kết: viết lại lời chúc từ đầu
           domTypewriter.prepared = false;
           domTypewriter.index = 0;
-          if (domTypewriter.signatureElement) {
-            domTypewriter.signatureElement.style.opacity = 0;
-          }
+          if (domTypewriter.signatureElement) domTypewriter.signatureElement.style.opacity = 0;
         }
       }
 
@@ -798,50 +789,10 @@
         STATE.focusTarget = null;
       }
 
-      async function addPhotoFromBlob(blob, name = "") {
-        const isGif = (blob.type || "").includes("gif") || name.toLowerCase().endsWith(".gif");
-        if (isGif) {
-          addPhotoToScene(loadGifTextureFromArrayBuffer(await blob.arrayBuffer()));
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        try {
-          addPhotoToScene(await loadTextureFromBlobURL(url));
-        } finally {
-          URL.revokeObjectURL(url);
-        }
-      }
-
-      // Ảnh từ Settings (nếu có), nếu không thì dùng DEFAULT_RESOURCES.photos
-      async function loadPhotos() {
-        const saved = await idbGet("photos");
-        if (Array.isArray(saved) && saved.length) {
-          for (const f of saved) {
-            try {
-              await addPhotoFromBlob(f.blob, f.name);
-            } catch (err) {
-              console.warn("Saved photo failed:", f.name, err);
-            }
-          }
-        } else {
-          createDefaultPhotos();
-        }
-      }
-
-      async function loadSavedMusic() {
-        const m = await idbGet("music");
-        if (m?.blob) {
-          currentMusicSrc = URL.createObjectURL(m.blob);
-          currentMusicName = m.name || "";
-        }
-      }
-
       function setMusicSrc(src) {
         if (!audioEl) return;
+        if (audioEl.getAttribute("src") === src) return;
         const wasPlaying = !audioEl.paused;
-        if (currentMusicSrc && currentMusicSrc.startsWith("blob:") && currentMusicSrc !== src)
-          URL.revokeObjectURL(currentMusicSrc);
-        currentMusicSrc = src;
         if (src) {
           audioEl.src = src;
           if (wasPlaying) audioEl.play().catch(() => {});
@@ -852,70 +803,97 @@
         }
       }
 
+      async function api(method, url, body, isJson = false) {
+        const res = await fetch(url, {
+          method,
+          headers: isJson ? { "Content-Type": "application/json" } : undefined,
+          body: isJson ? JSON.stringify(body) : body,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Lỗi ${res.status}`);
+        return data;
+      }
+
       function setupSettings() {
         const $ = (id) => document.getElementById(id);
         const panel = $("settings-panel");
         const toast = $("settings-toast");
+        const toggle = $("settings-toggle");
+        if (!settingsEditable) return; // xem-only: ẩn nút ⚙
+        toggle.classList.add("ready");
+
         let draft = null;
         const thumbUrls = [];
 
-        const showToast = (msg) => {
+        const showToast = (msg, isError = false) => {
           toast.textContent = msg;
-          clearTimeout(showToast.t);
-          showToast.t = setTimeout(() => (toast.textContent = ""), 3500);
+          toast.classList.toggle("error", isError);
         };
 
         function renderPhotos() {
           thumbUrls.splice(0).forEach((u) => URL.revokeObjectURL(u));
           const grid = $("set-photo-grid");
           grid.innerHTML = "";
-          draft.photos.forEach((f, i) => {
-            const url = URL.createObjectURL(f.blob);
-            thumbUrls.push(url);
+          draft.photos.forEach((item, i) => {
             const cell = document.createElement("div");
-            cell.className = "thumb";
+            cell.className = "thumb" + (item.file ? " new" : "");
             const img = document.createElement("img");
-            img.src = url;
-            img.alt = f.name;
+            if (item.file) {
+              img.src = URL.createObjectURL(item.file);
+              thumbUrls.push(img.src);
+            } else img.src = assetUrl(item.path);
+            img.alt = item.name;
+            img.title = item.name;
+            img.loading = "lazy";
             const del = document.createElement("button");
             del.type = "button";
             del.textContent = "×";
             del.title = "Xoá ảnh này";
             del.onclick = () => {
+              if (item.path) draft.removed.push(item.path);
               draft.photos.splice(i, 1);
               renderPhotos();
             };
             cell.append(img, del);
             grid.appendChild(cell);
           });
+          const added = draft.photos.filter((p) => p.file).length;
           const n = draft.photos.length;
-          const defaults = DEFAULT_RESOURCES.photos.length;
-          $("set-photo-note").textContent = n
-            ? `${n} ảnh`
-            : defaults
-            ? `Chưa chọn ảnh: đang dùng ${defaults} ảnh mặc định trong assets/.`
-            : "Chưa có ảnh nào.";
+          let note = n ? `${n} ảnh` : "Chưa có ảnh nào. Bấm + Thêm ảnh.";
+          if (added || draft.removed.length)
+            note += ` (chưa lưu: +${added} / −${draft.removed.length})`;
+          $("set-photo-note").textContent = note;
         }
 
         function renderMusic() {
-          $("set-music-note").textContent = draft.music
-            ? `Đang chọn: ${draft.music.name}`
-            : DEFAULT_RESOURCES.music
-            ? "Đang dùng nhạc mặc định."
-            : "Không có nhạc.";
+          const sel = $("set-music");
+          sel.innerHTML = "";
+          const none = new Option("— Không có nhạc —", "");
+          sel.add(none);
+          for (const name of availableSongs) sel.add(new Option(name, `assets/music/${name}`));
+          for (const [i, f] of draft.newSongs.entries())
+            sel.add(new Option(`${f.name} (mới)`, `new:${i}`));
+          sel.value = draft.music;
         }
 
         async function open() {
-          const photos = (await idbGet("photos")) || [];
-          const music = (await idbGet("music")) || null;
-          draft = { photos: [...photos], music, photosChanged: false, musicChanged: false };
+          // đọc lại để thấy cả ảnh/nhạc vừa chép tay vào thư mục
+          try {
+            applyConfig(await api("GET", "./api/config"));
+          } catch {}
+          draft = {
+            photos: SETTINGS.photos.map((p) => ({ path: p, name: fileName(p) })),
+            removed: [],
+            newSongs: [],
+            music: SETTINGS.music,
+          };
           $("set-recipient").value = SETTINGS.recipient;
           $("set-wish").value = SETTINGS.wish;
           $("set-signature").value = SETTINGS.signature;
           $("set-leaf").value = SETTINGS.leafColor;
           renderPhotos();
           renderMusic();
-          toast.textContent = "";
+          showToast("");
           panel.classList.add("open");
           panel.setAttribute("aria-hidden", "false");
         }
@@ -923,88 +901,67 @@
         function close() {
           panel.classList.remove("open");
           panel.setAttribute("aria-hidden", "true");
-          applyLeafColor(SETTINGS.leafColor); // bỏ màu đang xem thử nếu chưa lưu
+          if (draft) applyLeafColor(SETTINGS.leafColor); // bỏ màu đang xem thử
           thumbUrls.splice(0).forEach((u) => URL.revokeObjectURL(u));
           draft = null;
         }
 
         async function save() {
-          SETTINGS.recipient = $("set-recipient").value;
-          SETTINGS.wish = $("set-wish").value;
-          SETTINGS.signature = $("set-signature").value;
-          SETTINGS.leafColor = $("set-leaf").value;
-          localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS));
-          applyTextSettings();
-          applyLeafColor(SETTINGS.leafColor);
-
+          const btn = $("set-save");
+          btn.disabled = true;
+          showToast("Đang lưu…");
           try {
-            if (draft.photosChanged) {
-              if (draft.photos.length) await idbSet("photos", draft.photos);
-              else await idbDel("photos");
+            const photosBefore = SETTINGS.photos.join("|");
+
+            for (const p of draft.removed)
+              await api("DELETE", `./api/photos?name=${encodeURIComponent(fileName(p))}`);
+
+            const order = [];
+            for (const item of draft.photos) {
+              if (item.file) {
+                const r = await api("POST", `./api/photos?name=${encodeURIComponent(item.file.name)}`, item.file);
+                order.push(r.path);
+              } else order.push(item.path);
+            }
+
+            let music = draft.music;
+            for (const [i, f] of draft.newSongs.entries()) {
+              const r = await api("POST", `./api/music?name=${encodeURIComponent(f.name)}`, f);
+              if (music === `new:${i}`) music = r.path;
+            }
+
+            const cfg = await api("POST", "./api/config", {
+              recipient: $("set-recipient").value,
+              wish: $("set-wish").value,
+              signature: $("set-signature").value,
+              leafColor: $("set-leaf").value,
+              music,
+              photos: order,
+            }, true);
+
+            applyConfig(cfg);
+            applyTextSettings();
+            applyLeafColor(SETTINGS.leafColor);
+            setMusicSrc(DEFAULT_RESOURCES.music);
+            if (SETTINGS.photos.join("|") !== photosBefore || draft.removed.length) {
               clearPhotos();
-              await loadPhotos();
+              createDefaultPhotos();
             }
-            if (draft.musicChanged) {
-              if (draft.music) {
-                await idbSet("music", draft.music);
-                currentMusicName = draft.music.name;
-                setMusicSrc(URL.createObjectURL(draft.music.blob));
-              } else {
-                await idbDel("music");
-                currentMusicName = "";
-                setMusicSrc(DEFAULT_RESOURCES.music);
-              }
-            }
+            close();
           } catch (err) {
-            console.warn("Save files failed:", err);
-            showToast("Không lưu được ảnh/nhạc (có thể file quá lớn hoặc trình duyệt chặn bộ nhớ).");
-            return;
-          }
-          close();
-        }
-
-        async function resetAll() {
-          if (!confirm("Xoá mọi cài đặt, ảnh và nhạc đã chọn để về mặc định?")) return;
-          localStorage.removeItem(SETTINGS_KEY);
-          await idbDel("photos").catch(() => {});
-          await idbDel("music").catch(() => {});
-          Object.assign(SETTINGS, DEFAULT_SETTINGS);
-          applyTextSettings();
-          applyLeafColor(SETTINGS.leafColor);
-          clearPhotos();
-          await loadPhotos();
-          currentMusicName = "";
-          setMusicSrc(DEFAULT_RESOURCES.music);
-          close();
-          // bỏ tham số trên URL để mặc định không bị link ghi đè lại
-          if (location.search) history.replaceState(null, "", location.pathname);
-        }
-
-        async function share() {
-          const url = new URL(location.href.split("?")[0]);
-          const vals = {
-            to: $("set-recipient").value,
-            wish: $("set-wish").value,
-            sig: $("set-signature").value,
-            leaf: $("set-leaf").value.replace("#", ""),
-          };
-          for (const [k, v] of Object.entries(vals)) if (v) url.searchParams.set(k, v);
-          try {
-            await navigator.clipboard.writeText(url.toString());
-            showToast("Đã copy link (ảnh và nhạc tự chọn không có trong link).");
-          } catch {
-            prompt("Copy link này:", url.toString());
+            console.warn("Save failed:", err);
+            showToast("Lưu không được: " + err.message + ". Cửa sổ server (start.bat) còn mở không?", true);
+          } finally {
+            btn.disabled = false;
           }
         }
 
-        $("settings-toggle").addEventListener("click", (e) => {
+        toggle.addEventListener("click", (e) => {
           e.stopPropagation();
           open();
         });
         $("set-cancel").onclick = close;
         $("set-save").onclick = save;
-        $("set-reset").onclick = resetAll;
-        $("set-share").onclick = share;
         panel.addEventListener("click", (e) => {
           if (e.target === panel) close();
         });
@@ -1022,36 +979,22 @@
         $("set-photo-input").addEventListener("change", (e) => {
           for (const f of e.target.files || []) {
             if (!f.type.startsWith("image/")) continue;
-            draft.photos.push({ name: f.name, blob: f });
+            draft.photos.push({ file: f, name: f.name });
           }
-          draft.photosChanged = true;
           e.target.value = "";
           renderPhotos();
         });
-        $("set-photo-clear").onclick = () => {
-          draft.photos = [];
-          draft.photosChanged = true;
-          renderPhotos();
-        };
-        // đánh dấu đổi ảnh khi xoá từng ảnh
-        $("set-photo-grid").addEventListener("click", (e) => {
-          if (e.target.tagName === "BUTTON") draft.photosChanged = true;
-        }, true);
 
-        $("set-music-pick").onclick = () => $("set-music-input").click();
+        $("set-music").addEventListener("change", (e) => (draft.music = e.target.value));
+        $("set-music-add").onclick = () => $("set-music-input").click();
         $("set-music-input").addEventListener("change", (e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
           if (!f) return;
-          draft.music = { name: f.name, blob: f };
-          draft.musicChanged = true;
+          draft.newSongs.push(f);
+          draft.music = `new:${draft.newSongs.length - 1}`;
           renderMusic();
         });
-        $("set-music-reset").onclick = () => {
-          draft.music = null;
-          draft.musicChanged = true;
-          renderMusic();
-        };
       }
 
       let domTypewriter = {
@@ -1189,6 +1132,7 @@
       `;
 
       async function init() {
+        await loadConfig();
         initThree();
 
         setBackground("GREEN");
@@ -1218,7 +1162,7 @@
         createCableCars();
         createIceEffects();
 
-        await loadPhotos();
+        createDefaultPhotos();
 
         if (DEFAULT_RESOURCES.model) loadModelFromUrl(DEFAULT_RESOURCES.model);
 
@@ -1230,7 +1174,6 @@
 
         setupPostProcessing();
         setupEvents();
-        await loadSavedMusic();
         setupAudio();
         setupSettings();
         applyTextSettings();
@@ -2611,8 +2554,8 @@
       function setupAudio() {
         audioEl = document.getElementById("bg-music");
         const toggleBtn = document.getElementById("music-toggle");
-        if (currentMusicSrc && audioEl) {
-          audioEl.src = currentMusicSrc;
+        if (DEFAULT_RESOURCES.music && audioEl) {
+          audioEl.src = DEFAULT_RESOURCES.music;
         }
 
         const safePlay = () => {

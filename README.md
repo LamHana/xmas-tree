@@ -1,162 +1,143 @@
 # 🎄 Xmas Tree
 
-Cây thông Noel 3D bằng hạt sáng (Three.js), điều khiển bằng cử chỉ tay qua webcam (MediaPipe Hand Landmarker). Có nhạc nền, ảnh kỷ niệm treo quanh cây, mô hình 3D, pháo hoa, cáp treo và đoạn kết với lời chúc chạy chữ.
+Cây thông Noel 3D lấp lánh, điều khiển bằng **cử chỉ tay** qua webcam. Có nhạc nền, ảnh kỷ niệm treo quanh cây, pháo hoa và lời chúc chạy chữ ở cuối.
 
-Đây là **trang tĩnh thuần** (một file `index.html` + thư mục `assets/`): không cần server, không cần cài đặt, không build.
+Bạn có thể tự đổi **ảnh, nhạc, tên người nhận, lời chúc, chữ ký và màu lá** ngay trên trang, không cần sửa code.
 
-> Webcam chỉ dùng để nhận diện tay **ngay trên máy người xem**. Không có hình ảnh nào được gửi đi đâu.
+> Webcam chỉ dùng để nhận diện tay **ngay trên máy bạn**. Không có hình ảnh nào được gửi đi đâu.
 
 ---
 
-## 🚀 Chạy thử trên máy
+## 1️⃣ Cài Node.js (chỉ làm một lần)
 
-Trình duyệt chỉ cho mở webcam trên `https://` hoặc `localhost`, nên đừng mở file bằng cách nhấp đúp `index.html` (`file://`). Hãy chạy một server tĩnh bất kỳ trong thư mục dự án:
+Vào https://nodejs.org, tải bản **LTS** (nút bên trái), rồi cài như phần mềm bình thường: cứ bấm *Next* đến hết.
+
+Đã cài rồi thì bỏ qua bước này.
+
+## 2️⃣ Tải dự án về máy
+
+Chọn **một** trong hai cách.
+
+### Cách A: tải file ZIP (dễ nhất)
+
+1. Mở https://github.com/qbao0111/xmas-tree
+2. Bấm nút xanh **`<> Code`** → **Download ZIP**.
+3. Giải nén file vừa tải: chuột phải → *Extract All…* (Windows) hoặc nhấp đúp (Mac).
+
+### Cách B: dùng git
+
+Nếu máy có [git](https://git-scm.com/downloads), mở Terminal / PowerShell và chạy:
 
 ```powershell
-npx serve .
+git clone https://github.com/qbao0111/xmas-tree.git
 ```
 
-hoặc
+Lệnh này tạo thư mục `xmas-tree` chứa toàn bộ dự án.
 
-```powershell
-python -m http.server 8000
-```
+## 3️⃣ Mở cây thông
 
-Rồi mở địa chỉ được in ra (ví dụ `http://localhost:3000` hoặc `http://localhost:8000`) và **cho phép quyền camera**.
+Vào thư mục dự án rồi **nhấp đúp**:
 
-## 🌐 Đưa lên mạng (GitHub Pages)
+- **Windows:** `start.bat`
+- **Mac:** `start.command`. Lần đầu nếu Mac báo không mở được: chuột phải vào file → **Open** → **Open**.
 
-1. Vào repo trên GitHub → **Settings** → **Pages**.
-2. Mục **Source** chọn `Deploy from a branch`, branch `main`, thư mục `/ (root)` → **Save**.
-3. Chờ 1–2 phút, trang sẽ có ở `https://<tên-github>.github.io/xmas-tree/`.
+Một cửa sổ đen nhỏ hiện lên, rồi trình duyệt tự mở trang cây thông (`http://localhost:3000`). Nếu trình duyệt không tự mở, hãy tự gõ địa chỉ in trong cửa sổ đen.
 
-Cũng có thể kéo thả cả thư mục lên Netlify / Vercel / Cloudflare Pages: đều là trang tĩnh nên không cần cấu hình gì.
+- Khi trình duyệt hỏi quyền **camera**, bấm **Cho phép**.
+- Muốn tắt: đóng tab trình duyệt và đóng cửa sổ đen.
+
+> ⚠️ Đừng đóng cửa sổ đen khi đang dùng trang, vì nó giữ trang chạy và lưu các thay đổi của bạn.
 
 ---
 
-## ✋ Hướng dẫn sử dụng
+## ✋ Cách chơi
 
-Đưa tay vào trước webcam (khung xem trước webcam ở góc màn hình). Nhạc tự bật khi phát hiện tay lần đầu. Ở góc trên bên phải: nút ♫ để bật/tắt nhạc, nút ⚙ để mở [Settings](#️-settings-ngay-trên-web).
+Đưa tay vào trước webcam. Nhạc tự bật khi máy thấy tay bạn lần đầu.
 
-| Cử chỉ | Tác dụng |
+| Cử chỉ | Điều xảy ra |
 |---|---|
-| Di chuyển tay | Xoay góc nhìn cây |
-| ✋ Xòe cả bàn tay | Các hạt và ảnh **bung tung ra** khắp không gian |
-| Thả lỏng tay hoặc rút tay khỏi khung hình | Các hạt thu về lại thành **cây thông** |
-| 🤏 Chụm ngón cái + ngón trỏ | **Phóng to một tấm ảnh** ngẫu nhiên; thả ra để quay lại |
-| ✌️ Giơ chữ V (khi cây đang đứng yên) | Chuyển sang **chế độ lễ hội**: nền xanh dương, pháo hoa, cáp treo |
-| ✊ Nắm tay (trong chế độ lễ hội) | Vào **đoạn kết**: hiệu ứng băng tuyết và lời chúc chạy chữ |
-| ☝️ Giơ một ngón trỏ (trong đoạn kết) | Hạt sáng biến thành hình ảnh `nick.png` |
+| Di chuyển tay | Xoay cây |
+| ✋ Xòe cả bàn tay | Hạt sáng và ảnh **bung ra** khắp nơi |
+| Thả lỏng tay hoặc rút tay ra | Mọi thứ thu về thành **cây thông** |
+| 🤏 Chụm ngón cái và ngón trỏ | **Phóng to một tấm ảnh**; thả ra để quay lại |
+| ✌️ Giơ chữ V (khi cây đang đứng yên) | **Chế độ lễ hội**: nền xanh dương, pháo hoa, cáp treo |
+| ✊ Nắm tay (trong chế độ lễ hội) | **Đoạn kết**: tuyết băng và lời chúc hiện dần |
+| ☝️ Giơ một ngón trỏ (trong đoạn kết) | Hạt sáng ghép thành một hình đặc biệt 🎁 |
 
-Phím tắt: nhấn **N** để kích hoạt ngay hiệu ứng hình `nick.png` (tiện để thử).
+Ở góc trên bên phải: nút **♫** bật/tắt nhạc, nút **⚙** mở Settings.
 
-Mẹo: đứng ở chỗ đủ sáng, để cả bàn tay lọt vào khung hình, một tay là đủ.
+Mẹo: ngồi chỗ đủ sáng, để cả bàn tay lọt vào khung hình; một tay là đủ.
 
 ---
 
-## ⚙️ Settings ngay trên web
+## ⚙️ Đổi ảnh, nhạc, lời chúc
 
-Bấm nút **⚙** ở góc trên bên phải (cạnh nút nhạc) để mở bảng Settings:
+Bấm nút **⚙** ở góc trên bên phải:
 
-| Mục | Ghi chú |
+| Mục | Cách dùng |
 |---|---|
-| **Tên người nhận** | Hiện ở dòng phụ dưới tiêu đề: `To <tên> — Merry Christmas`. Để trống thì chỉ còn `Merry Christmas`. |
-| **Lời chúc** | Chữ chạy từng ký tự ở đoạn kết. |
-| **Chữ ký** | Hiện dưới lời chúc khi chạy chữ xong. |
-| **Màu lá** | Thấy màu đổi ngay khi kéo; nút *Màu mặc định* đưa về màu xanh ban đầu. |
-| **Ảnh** | *+ Thêm ảnh* (chọn được nhiều ảnh, hỗ trợ cả `.gif` động), bấm **×** trên ảnh để bỏ, *Xoá hết ảnh* để quay về ảnh mặc định. |
-| **Nhạc nền** | *Chọn file nhạc* (mp3, m4a, ogg…) hoặc *Nhạc mặc định*. |
+| **Tên người nhận** | Hiện dưới tiêu đề: *To <tên> — Merry Christmas* |
+| **Lời chúc** | Câu chữ chạy ở đoạn kết |
+| **Chữ ký** | Hiện dưới lời chúc |
+| **Màu lá** | Chọn màu là thấy cây đổi màu ngay; *Màu mặc định* để về màu xanh |
+| **Ảnh** | **+ Thêm ảnh** (chọn nhiều ảnh cùng lúc, có cả ảnh `.gif` động). Bấm **×** trên ảnh để xoá |
+| **Nhạc nền** | Chọn bài trong danh sách, hoặc **+ Thêm bài** để dùng nhạc của bạn |
 
-Bấm **Lưu** để áp dụng. **Đóng** (hoặc phím Esc) thì bỏ qua thay đổi chưa lưu. **Khôi phục mặc định** xoá mọi thứ đã chỉnh.
+Bấm **Lưu** là xong. Bấm **Đóng** để bỏ qua những gì chưa lưu.
 
-**Lưu ở đâu?** Mọi thứ được lưu **trong trình duyệt đang dùng** (chữ và màu ở `localStorage`, ảnh và nhạc ở `IndexedDB`). Không có gì được tải lên server. Mở trên máy hoặc trình duyệt khác sẽ thấy cài đặt mặc định.
+### Mọi thứ được lưu ở đâu?
 
-**Gửi cho người khác:**
+Ngay trong thư mục dự án trên máy bạn:
 
-- Nút **Copy link** tạo link có sẵn tên, lời chúc, chữ ký và màu lá, ví dụ
-  `https://<tên-github>.github.io/xmas-tree/?to=Lan&wish=Merry%20Christmas&sig=%E2%80%94%20Bao&leaf=ff3366`.
-  Người mở link sẽ thấy đúng các chữ đó.
-- **Ảnh và nhạc tự chọn không đi theo link.** Muốn người nhận thấy ảnh và nhạc của bạn, hãy đưa file vào repo như phần dưới đây.
+| Thứ | Nằm ở |
+|---|---|
+| Ảnh | `assets/photos/` |
+| Nhạc | `assets/music/` |
+| Tên, lời chúc, chữ ký, màu lá, bài nhạc đang chọn | `config.json` |
 
----
+Vì vậy:
 
-## 🎨 Thay asset mặc định trong code
+- Muốn gửi cây thông cho người khác, chỉ cần **nén cả thư mục** gửi đi. Người nhận nhấp đúp `start.bat` là thấy đúng như bạn đã làm.
+- Bạn cũng có thể **chép ảnh hoặc nhạc thẳng vào** `assets/photos/` hay `assets/music/`. Lần sau mở trang (hoặc mở Settings), chúng tự xuất hiện.
+- Xoá ảnh bằng nút **×** sẽ xoá luôn file trong `assets/photos/`.
 
-Asset nằm trong thư mục `assets/`. Đường dẫn được khai báo ở đầu phần `<script type="module">` trong `index.html` (tìm `1. Resource config`):
+### Mẹo về file
 
-```js
-const DEFAULT_RESOURCES = {
-  music: "./assets/song1_yihuik.mp3",
-  model: "./assets/longcat2.glb",
-  photos: [],
-};
-
-const NICK_JUDY_IMAGE = "./assets/nick.png";
-```
-
-Mô hình 3D (`longcat2.glb`) và hình đoạn kết (`nick.png`) là cố định, không chỉnh trong Settings.
-
-### 🖼️ Ảnh mặc định
-
-Repo hiện **chưa có ảnh nào**. Để thêm ảnh mặc định (ai mở trang cũng thấy):
-
-1. Chép ảnh vào `assets/`, ví dụ `assets/1.jpg`, `assets/2.jpg`…
-2. Khai báo chúng trong `photos`:
-
-   ```js
-   photos: [
-     "./assets/1.jpg",
-     "./assets/2.jpg",
-     "./assets/3.gif",
-   ],
-   ```
-
-3. Commit và push.
-
-Lưu ý:
-
-- Hỗ trợ `.jpg`, `.png`, `.webp` và `.gif` động.
-- Nên nén ảnh về cạnh dài khoảng 1000–1500px (dưới ~500 KB/ảnh) để tải nhanh trên điện thoại.
-- Repo public thì ai cũng xem được ảnh trong `assets/`. Ảnh riêng tư thì chỉ nên thêm qua Settings.
-- Ảnh chọn trong Settings sẽ **thay** danh sách mặc định trên trình duyệt đó. Bấm *Xoá hết ảnh* để quay lại ảnh mặc định.
-
-### 🎵 Nhạc mặc định
-
-- Chép file `.mp3` vào `assets/` rồi sửa dòng `music`.
-- Có sẵn 3 bài: `song1_yihuik.mp3`, `song2_yixun.mp3`, `song3.MP3`. Tên file phân biệt hoa/thường khi đưa lên mạng.
-- Đặt `music: ""` nếu không muốn có nhạc.
-
-### 💌 Chữ mặc định
-
-Giá trị mặc định của tên người nhận, lời chúc, chữ ký và màu lá nằm trong `DEFAULT_SETTINGS` (tìm `Settings (lưu trong trình duyệt)` trong `index.html`):
-
-```js
-const DEFAULT_SETTINGS = {
-  recipient: "You",
-  wish: "Wishing you a warm and joyful Christmas.",
-  signature: "— With love",
-  leafColor: "#20c268",
-};
-```
-
-Tiêu đề lớn `MERRY CHRISTMAS` nằm ở thẻ `<h1>`, tên tab trình duyệt ở thẻ `<title>`.
-
-### 🎨 Màu khác và số lượng hạt
-
-Đối tượng `CONFIG` ngay dưới phần resource config:
-
-- `colors`: màu ruy băng, quả châu, tuyết… (mã hex dạng `0xRRGGBB`). Màu lá lấy từ Settings.
-- `particles`: số hạt lá, quả châu, tuyết… (có sẵn giá trị nhỏ hơn cho điện thoại). Giảm các số này nếu máy chạy giật.
-
-Sau khi sửa, tải lại trang bằng Ctrl+F5 để bỏ cache.
+- Ảnh: `.jpg`, `.png`, `.webp`, `.gif`. Ảnh nhẹ (dưới ~1 MB) giúp trang chạy mượt, nhất là khi có nhiều ảnh.
+- Nhạc: `.mp3`, `.m4a`, `.ogg`, `.wav`. Mỗi file tối đa 60 MB.
+- Chọn *— Không có nhạc —* nếu không muốn có nhạc nền.
 
 ---
 
-## 📁 Cấu trúc
+## ❓ Gặp lỗi?
+
+| Vấn đề | Cách xử lý |
+|---|---|
+| Cửa sổ đen báo *Chua cai Node.js* | Cài Node.js ở bước 1, rồi nhấp đúp `start.bat` lại |
+| Cửa sổ đen hiện rồi tắt ngay | Nhớ **giải nén** ZIP trước khi chạy, đừng chạy thẳng trong file nén |
+| Không thấy camera / tay không nhận | Kiểm tra đã bấm *Cho phép* camera; đóng các ứng dụng khác đang dùng webcam (Zoom, Meet…) |
+| Không có tiếng | Bấm vào trang một lần hoặc bấm nút ♫ (trình duyệt chặn tự phát nhạc khi chưa tương tác) |
+| Không thấy nút ⚙ | Bạn đang mở trang theo cách khác. Hãy mở bằng `start.bat` / `start.command` |
+| Bấm Lưu báo lỗi | Cửa sổ đen đã bị đóng. Mở lại `start.bat` rồi thử lại |
+| Máy chạy giật | Bớt số ảnh, dùng ảnh nhẹ hơn; trên điện thoại / máy yếu trang tự giảm số hạt |
+
+---
+
+## 🛠️ Dành cho người biết code
+
+- `index.html`: toàn bộ giao diện, hiệu ứng 3D (Three.js) và nhận diện tay (MediaPipe). Thư viện tải từ CDN nên cần có mạng.
+- `server.js`: server Node không cần thư viện ngoài, chỉ nghe ở `127.0.0.1`. Nó phục vụ trang và các API ghi file cho Settings (`/api/config`, `/api/photos`, `/api/music`). Chạy tay bằng `npm start` hoặc `node server.js`. Đặt biến `PORT` để đổi cổng (mặc định 3000, bận thì tự tăng), `NO_OPEN=1` để không tự mở trình duyệt.
+- Mở bằng một static server khác thì trang vẫn đọc `config.json` để hiển thị, chỉ ẩn nút ⚙.
+- Mô hình 3D (`assets/longcat2.glb`) và hình đoạn kết (`assets/nick.png`) là cố định, khai báo ở `DEFAULT_RESOURCES` / `NICK_JUDY_IMAGE` trong `index.html`. Màu và số hạt khác chỉnh trong `CONFIG`.
 
 ```
-├── index.html     # toàn bộ code: giao diện, hiệu ứng 3D, nhận diện tay
-└── assets/        # nhạc, mô hình 3D, nick.png (+ ảnh mặc định nếu bạn thêm)
+├── start.bat / start.command   # nhấp đúp để chạy
+├── server.js                   # server local
+├── config.json                 # chữ, màu, nhạc đang chọn, thứ tự ảnh
+├── index.html
+└── assets/
+    ├── photos/                 # ảnh của bạn
+    ├── music/                  # nhạc
+    ├── longcat2.glb, longcat1.glb
+    └── nick.png
 ```
-
-Thư viện (Three.js, MediaPipe, gifuct-js) được tải từ CDN qua `importmap`, nên cần có mạng khi mở trang.
