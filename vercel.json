@@ -2,8 +2,17 @@
   "version": 2,
   "builds": [
     { "src": "index.html", "use": "@vercel/static" },
-    { "src": "config.json", "use": "@vercel/static" },
-    { "src": "assets/**", "use": "@vercel/static" }
+    { "src": "assets/**", "use": "@vercel/static" },
+    { "src": "api/config.js", "use": "@vercel/node" },
+    { "src": "api/photos.js", "use": "@vercel/node" },
+    { "src": "api/music.js", "use": "@vercel/node" },
+    { "src": "api/upload.js", "use": "@vercel/node" }
   ],
-  "routes": [{ "src": "/(.*)", "dest": "/$1" }]
+  "routes": [
+    { "src": "/api/config", "dest": "/api/config.js" },
+    { "src": "/api/photos", "dest": "/api/photos.js" },
+    { "src": "/api/music", "dest": "/api/music.js" },
+    { "src": "/api/upload", "dest": "/api/upload.js" },
+    { "src": "/(.*)", "dest": "/$1" }
+  ]
 }

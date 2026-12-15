@@ -494,7 +494,8 @@
           "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
           "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
           "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm",
-          "gifuct-js": "https://cdn.jsdelivr.net/npm/gifuct-js@2.1.2/+esm"
+          "gifuct-js": "https://cdn.jsdelivr.net/npm/gifuct-js@2.1.2/+esm",
+          "@vercel/blob/client": "https://esm.sh/@vercel/blob@2.4.0/client"
         }
       }
     </script>
@@ -610,6 +611,7 @@
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
       import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
       import { parseGIF, decompressFrames } from "gifuct-js";
+      import { upload as uploadToBlob } from "@vercel/blob/client";
 
       // ==========================================
       //         1. Resource config
@@ -718,8 +720,18 @@
       let availableSongs = [];
 
       const isHexColor = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
-      const assetUrl = (p) => "./" + String(p).replace(/^\.?\//, "").split("/").map(encodeURIComponent).join("/");
+      const assetUrl = (p) =>
+        /^https?:\/\//i.test(String(p))
+          ? String(p)
+          : "./" + String(p).replace(/^\.?\//, "").split("/").map(encodeURIComponent).join("/");
       const fileName = (p) => String(p).split("/").pop();
+      // Blob pathname chỉ nhận ký tự ASCII an toàn, tránh percent-encode làm lệch tên lúc xoá.
+      const safeFileName = (name) => {
+        const dot = name.lastIndexOf(".");
+        const ext = dot >= 0 ? name.slice(dot) : "";
+        const stem = (dot >= 0 ? name.slice(0, dot) : name).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 80);
+        return (stem || "file") + ext.toLowerCase();
+      };
 
       function applyConfig(cfg) {
         for (const k of ["recipient", "wish", "signature", "music"])
@@ -919,15 +931,23 @@
             const order = [];
             for (const item of draft.photos) {
               if (item.file) {
-                const r = await api("POST", `./api/photos?name=${encodeURIComponent(item.file.name)}`, item.file);
-                order.push(r.path);
+                const blob = await uploadToBlob(`photos/${safeFileName(item.file.name)}`, item.file, {
+                  access: "public",
+                  handleUploadUrl: "./api/upload",
+                  clientPayload: JSON.stringify({ kind: "photos" }),
+                });
+                order.push(blob.url);
               } else order.push(item.path);
             }
 
             let music = draft.music;
             for (const [i, f] of draft.newSongs.entries()) {
-              const r = await api("POST", `./api/music?name=${encodeURIComponent(f.name)}`, f);
-              if (music === `new:${i}`) music = r.path;
+              const blob = await uploadToBlob(`music/${safeFileName(f.name)}`, f, {
+                access: "public",
+                handleUploadUrl: "./api/upload",
+                clientPayload: JSON.stringify({ kind: "music" }),
+              });
+              if (music === `new:${i}`) music = blob.url;
             }
 
             const cfg = await api("POST", "./api/config", {
